@@ -311,7 +311,12 @@ public class CassandraUserRepository extends TransactionalRepository<User, UserD
             return null;
         }
 
-        return findFederatedIdentity(identityToUserMapping.getUserId(), identityProvider);
+        FederatedIdentity federatedIdentity =
+                findFederatedIdentity(identityToUserMapping.getUserId(), identityProvider);
+        if (federatedIdentity == null || !Objects.equals(brokerUserId, federatedIdentity.getBrokerUserId())) {
+            return null;
+        }
+        return federatedIdentity;
     }
 
     @Override
@@ -384,6 +389,13 @@ public class CassandraUserRepository extends TransactionalRepository<User, UserD
         }
 
         return dao.deleteFederatedIdentitiesByUserId(userId);
+    }
+
+    @Override
+    public void deleteFederatedIdentitiesByIdentityProvider(String realmId, String identityProvider) {
+        for (RealmToUserMapping mapping : dao.findUsersByRealmId(realmId)) {
+            deleteFederatedIdentity(mapping.getUserId(), identityProvider);
+        }
     }
 
     @Override

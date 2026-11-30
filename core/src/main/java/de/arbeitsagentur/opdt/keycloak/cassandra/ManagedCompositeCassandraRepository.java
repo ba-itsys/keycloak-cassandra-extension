@@ -226,6 +226,13 @@ public class ManagedCompositeCassandraRepository implements CompositeRepository 
         return userRepository.deleteFederatedIdentitiesByUserId(userId);
     }
 
+    @L1Cached(cacheName = USER_CACHE)
+    @InvalidateCache
+    @Override
+    public void deleteFederatedIdentitiesByIdentityProvider(String realmId, String identityProvider) {
+        userRepository.deleteFederatedIdentitiesByIdentityProvider(realmId, identityProvider);
+    }
+
     @L1Cached(cacheName = USER_CONSENT_CACHE)
     public UserConsent findUserConsent(String realmId, String userId, String clientId) {
         return this.userRepository.findUserConsent(realmId, userId, clientId);
