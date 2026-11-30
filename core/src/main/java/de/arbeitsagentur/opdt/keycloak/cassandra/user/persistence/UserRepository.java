@@ -79,6 +79,8 @@ public interface UserRepository {
 
     boolean deleteFederatedIdentitiesByUserId(String userId);
 
+    void deleteFederatedIdentitiesByIdentityProvider(String realmId, String identityProvider);
+
     UserConsent findUserConsent(String realmId, String userId, String clientId);
 
     List<UserConsent> findUserConsentsByUserId(String realmId, String userId);

@@ -1641,6 +1641,163 @@ public class UserModelTest extends CassandraModelTest {
         });
     }
 
+    @TestOnServer
+    public void testAddingASecondLinkToTheSameIdentityProviderFails(KeycloakSession testSession) {
+        String userId = withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().addUser(realm, "linkedUser");
+            session.users()
+                    .addFederatedIdentity(
+                            realm, user, new FederatedIdentityModel("provider", "keptBrokerUserId", "kept"));
+            return user.getId();
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().getUserById(realm, userId);
+            assertThrows(
+                    ModelDuplicateException.class,
+                    () -> session.users()
+                            .addFederatedIdentity(
+                                    realm,
+                                    user,
+                                    new FederatedIdentityModel("provider", "rejectedBrokerUserId", "rejected")));
+            return null;
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().getUserById(realm, userId);
+            assertThat(
+                    session.users()
+                            .getFederatedIdentity(realm, user, "provider")
+                            .getUserId(),
+                    is("keptBrokerUserId"));
+            assertThat(
+                    session.users()
+                            .getUserByFederatedIdentity(
+                                    realm, new FederatedIdentityModel("provider", "rejectedBrokerUserId", null)),
+                    nullValue());
+            assertThat(
+                    session.users()
+                            .getUserByFederatedIdentity(
+                                    realm, new FederatedIdentityModel("provider", "keptBrokerUserId", null))
+                            .getId(),
+                    is(userId));
+            return null;
+        });
+    }
+
+    @TestOnServer
+    public void testRemovingThenAddingALinkToTheSameIdentityProviderSucceeds(KeycloakSession testSession) {
+        String userId = withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().addUser(realm, "relinkedUser");
+            session.users()
+                    .addFederatedIdentity(
+                            realm, user, new FederatedIdentityModel("provider", "replacedOldBrokerUserId", "old"));
+            return user.getId();
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().getUserById(realm, userId);
+            assertTrue(session.users().removeFederatedIdentity(realm, user, "provider"));
+            session.users()
+                    .addFederatedIdentity(
+                            realm, user, new FederatedIdentityModel("provider", "replacedNewBrokerUserId", "new"));
+            return null;
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            assertThat(
+                    session.users()
+                            .getUserByFederatedIdentity(
+                                    realm, new FederatedIdentityModel("provider", "replacedOldBrokerUserId", null)),
+                    nullValue());
+            assertThat(
+                    session.users()
+                            .getUserByFederatedIdentity(
+                                    realm, new FederatedIdentityModel("provider", "replacedNewBrokerUserId", null))
+                            .getId(),
+                    is(userId));
+            return null;
+        });
+    }
+
+    @TestOnServer
+    public void testAStaleLookupRowFindsNobody(KeycloakSession testSession) {
+        String userId = withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().addUser(realm, "staleLookupUser");
+            session.users()
+                    .addFederatedIdentity(
+                            realm, user, new FederatedIdentityModel("provider", "staleNewBrokerUserId", "new"));
+            return user.getId();
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            CqlSession cqlSession =
+                    session.getProvider(CassandraConnectionProvider.class).getCqlSession();
+            cqlSession.execute(SimpleStatement.newInstance(
+                    "INSERT INTO federated_identity_to_user_mapping (broker_user_id, identity_provider, user_id) "
+                            + "VALUES (?, ?, ?)",
+                    "staleOldBrokerUserId",
+                    "provider",
+                    userId));
+            return null;
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            assertThat(
+                    session.users()
+                            .getUserByFederatedIdentity(
+                                    realm, new FederatedIdentityModel("provider", "staleOldBrokerUserId", null)),
+                    nullValue());
+            assertThat(
+                    session.users()
+                            .getUserByFederatedIdentity(
+                                    realm, new FederatedIdentityModel("provider", "staleNewBrokerUserId", null))
+                            .getId(),
+                    is(userId));
+            return null;
+        });
+    }
+
+    @TestOnServer
+    public void testRemovingAnIdentityProviderRemovesItsLinks(KeycloakSession testSession) {
+        String userId = withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().addUser(realm, "removedProviderUser");
+            session.users()
+                    .addFederatedIdentity(
+                            realm, user, new FederatedIdentityModel("removedProvider", "removedBrokerUserId", "old"));
+            session.users()
+                    .addFederatedIdentity(
+                            realm, user, new FederatedIdentityModel("keptProvider", "keptBrokerUserId", "kept"));
+            return user.getId();
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            IdentityProviderModel removedProvider = new IdentityProviderModel();
+            removedProvider.setAlias("removedProvider");
+            session.users().preRemove(realm, removedProvider);
+            return null;
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().getUserById(realm, userId);
+            assertThat(session.users().getFederatedIdentity(realm, user, "removedProvider"), nullValue());
+            assertThat(
+                    session.users()
+                            .getUserByFederatedIdentity(
+                                    realm, new FederatedIdentityModel("removedProvider", "removedBrokerUserId", null)),
+                    nullValue());
+            assertThat(
+                    session.users()
+                            .getFederatedIdentity(realm, user, "keptProvider")
+                            .getUserId(),
+                    is("keptBrokerUserId"));
+            session.users()
+                    .addFederatedIdentity(
+                            realm, user, new FederatedIdentityModel("removedProvider", "newBrokerUserId", "new"));
+            return null;
+        });
+    }
+
     private static long countUserSearchIndexEntries(
             KeycloakSession testSession, String realmName, String name, String... values) {
         return inCommittedTransaction(testSession, session -> {
