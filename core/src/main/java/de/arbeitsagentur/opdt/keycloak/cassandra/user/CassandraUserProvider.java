@@ -297,11 +297,13 @@ public class CassandraUserProvider extends TransactionalProvider<User, Cassandra
 
     @Override
     public void addFederatedIdentity(RealmModel realm, UserModel user, FederatedIdentityModel socialLink) {
-        if (user != null
-                && user.getId() != null
-                && userRepository.findFederatedIdentity(user.getId(), socialLink.getIdentityProvider()) != null) {
-            throw new ModelDuplicateException("User " + user.getId() + " is already linked to identity provider "
-                    + socialLink.getIdentityProvider());
+        if (user != null && user.getId() != null) {
+            FederatedIdentity existing =
+                    userRepository.findFederatedIdentity(user.getId(), socialLink.getIdentityProvider());
+            if (existing != null && !Objects.equals(existing.getBrokerUserId(), socialLink.getUserId())) {
+                throw new ModelDuplicateException("User " + user.getId() + " is already linked to identity provider "
+                        + socialLink.getIdentityProvider());
+            }
         }
         updateFederatedIdentity(realm, user, socialLink);
     }

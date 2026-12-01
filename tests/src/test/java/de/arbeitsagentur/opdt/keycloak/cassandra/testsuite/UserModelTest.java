@@ -1686,6 +1686,39 @@ public class UserModelTest extends CassandraModelTest {
     }
 
     @TestOnServer
+    public void testAddingALinkWithTheSameBrokerUserIdAgainUpdatesIt(KeycloakSession testSession) {
+        String userId = withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().addUser(realm, "reAddedLinkUser");
+            session.users()
+                    .addFederatedIdentity(
+                            realm, user, new FederatedIdentityModel("provider", "reAddedBrokerUserId", "first"));
+            return user.getId();
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().getUserById(realm, userId);
+            session.users()
+                    .addFederatedIdentity(
+                            realm, user, new FederatedIdentityModel("provider", "reAddedBrokerUserId", "second"));
+            return null;
+        });
+
+        withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
+            UserModel user = session.users().getUserById(realm, userId);
+            FederatedIdentityModel link = session.users().getFederatedIdentity(realm, user, "provider");
+            assertThat(link.getUserId(), is("reAddedBrokerUserId"));
+            assertThat(link.getUserName(), is("second"));
+            assertThat(
+                    session.users()
+                            .getUserByFederatedIdentity(
+                                    realm, new FederatedIdentityModel("provider", "reAddedBrokerUserId", null))
+                            .getId(),
+                    is(userId));
+            return null;
+        });
+    }
+
+    @TestOnServer
     public void testRemovingThenAddingALinkToTheSameIdentityProviderSucceeds(KeycloakSession testSession) {
         String userId = withRealm(testSession, ORIGINAL_REALM_NAME, (session, realm) -> {
             UserModel user = session.users().addUser(realm, "relinkedUser");
