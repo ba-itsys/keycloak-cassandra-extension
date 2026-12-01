@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.2.4](https://github.com/ba-itsys/keycloak-cassandra-extension/compare/v6.2.3...v6.2.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* allow re-adding an idp link with the same broker user id ([c147bc3](https://github.com/ba-itsys/keycloak-cassandra-extension/commit/c147bc33f54b80a2203f95740ef90aeb6ef69494))
+
 ## [6.2.3](https://github.com/ba-itsys/keycloak-cassandra-extension/compare/v6.2.2...v6.2.3) (2026-12-01)
 
 
