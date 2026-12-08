@@ -16,6 +16,9 @@ updates:
     groups:
       keycloak:
         patterns: [ "org.keycloak*" ]
+    ignore:
+      # netty must match the version Keycloak brings in, so it is updated with Keycloak
+      - dependency-name: "io.netty:*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
