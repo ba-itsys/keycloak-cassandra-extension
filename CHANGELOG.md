@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.2.5](https://github.com/ba-itsys/keycloak-cassandra-extension/compare/v6.2.4...v6.2.5) (2026-12-18)
+
+
+### Dependencies
+
+* **deps-dev:** Bump org.apache.maven.plugins:maven-surefire-plugin ([b76dcc6](https://github.com/ba-itsys/keycloak-cassandra-extension/commit/b76dcc69606ed44471f8f400c587ee2314f586d6))
+
 ## [6.2.4](https://github.com/ba-itsys/keycloak-cassandra-extension/compare/v6.2.3...v6.2.4) (2026-12-01)
 
 
