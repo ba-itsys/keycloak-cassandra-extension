@@ -529,10 +529,8 @@ public class AuthenticationSessionTest extends CassandraModelTest {
                     is(CommonClientSessionModel.ExecutionStatus.CHALLENGED));
             assertThat(authSession.getRequiredActions(), hasSize(0));
 
-            authSession.clearAuthNotes();
-            authSession.clearClientNotes();
-            authSession.clearUserSessionNotes();
-            authSession.clearExecutionStatus();
+            authSession.addRequiredAction(UserModel.RequiredAction.UPDATE_PASSWORD);
+            authSession.resetAuthentication();
 
             return null;
         });
@@ -551,7 +549,8 @@ public class AuthenticationSessionTest extends CassandraModelTest {
             assertThat(authSession.getUserSessionNotes().entrySet(), hasSize(0));
             assertNull(authSession.getAuthNote("key1"));
             assertNull(authSession.getAuthNote("key2"));
-            assertThat(authSession.getClientNotes().entrySet(), hasSize(0));
+            assertNull(authSession.getAuthenticatedUser());
+            assertThat(authSession.getClientNote("key1"), is("val1"));
             assertThat(authSession.getExecutionStatus().entrySet(), hasSize(0));
             assertThat(authSession.getRequiredActions(), hasSize(0));
 
@@ -579,7 +578,12 @@ public class AuthenticationSessionTest extends CassandraModelTest {
                     .getRootAuthenticationSession(realm, ids.switchedToOtherUser())
                     .getAuthenticationSessions()
                     .values()
-                    .forEach(authSession -> authSession.setAuthenticatedUser(bob));
+                    .forEach(authSession -> {
+                        Assert.assertThrows(IllegalStateException.class, () -> authSession.setAuthenticatedUser(bob));
+                        Assert.assertThrows(IllegalStateException.class, () -> authSession.setAuthenticatedUser(null));
+                        authSession.resetAuthentication();
+                        authSession.setAuthenticatedUser(bob);
+                    });
             return null;
         });
 

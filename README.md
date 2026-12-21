@@ -4,7 +4,7 @@
 # Cassandra storage extension for Keycloak
 
 Uses Apache Cassandra to store and retrieve entities of all storage areas except authorization and events.
-Requires Keycloak >= 26.8.0 (older versions may be supported by older versions of this extension).
+Requires Keycloak >= 26.8.4 (older versions may be supported by older versions of this extension).
 
 ## How to use
 

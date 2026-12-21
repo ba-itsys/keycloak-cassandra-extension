@@ -31,6 +31,7 @@ import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
 import org.keycloak.models.light.LightweightUserAdapter;
+import org.keycloak.models.session.AuthenticationSessionUtils;
 import org.keycloak.sessions.AuthenticationSessionModel;
 import org.keycloak.sessions.RootAuthenticationSessionModel;
 
@@ -80,10 +81,15 @@ public class CassandraAuthSessionAdapter implements AuthenticationSessionModel {
 
     @Override
     public UserModel getAuthenticatedUser() {
+        if (authenticationSession.getUserId() == null) {
+            return null;
+        }
+
         if (Profile.isFeatureEnabled(Profile.Feature.TRANSIENT_USERS)
                 && getUserSessionNotes().containsKey(SESSION_NOTE_LIGHTWEIGHT_USER)) {
             LightweightUserAdapter cachedUser = session.getAttribute(
-                    "authSession.user." + getParentSession().getId(), LightweightUserAdapter.class);
+                    AuthenticationSessionUtils.getUserCacheKey(parentSession.getId(), getTabId()),
+                    LightweightUserAdapter.class);
 
             if (cachedUser != null) {
                 return cachedUser;
@@ -93,24 +99,15 @@ public class CassandraAuthSessionAdapter implements AuthenticationSessionModel {
                     session,
                     getParentSession().getRealm(),
                     getUserSessionNotes().get(SESSION_NOTE_LIGHTWEIGHT_USER));
-            session.setAttribute("authSession.user." + getParentSession().getId(), lua);
-            lua.setUpdateHandler(lua1 -> {
-                if (lua == lua1) { // Ensure there is no conflicting user model, only the latest lightweight
-                    // user can be used
-                    setUserSessionNote(SESSION_NOTE_LIGHTWEIGHT_USER, lua1.serialize());
-                }
-            });
-
+            AuthenticationSessionUtils.cacheLightweightUser(session, this, lua);
             return lua;
-        } else {
-            return authenticationSession.getUserId() == null
-                    ? null
-                    : session.users().getUserById(getRealm(), authenticationSession.getUserId());
         }
+        return session.users().getUserById(getRealm(), authenticationSession.getUserId());
     }
 
     @Override
     public void setAuthenticatedUser(UserModel user) {
+        AuthenticationSessionUtils.validateUserChange(authenticationSession.getUserId(), user);
         if (user == null) {
             authenticationSession.setUserId(null);
             setUserSessionNote(SESSION_NOTE_LIGHTWEIGHT_USER, null);
@@ -120,15 +117,17 @@ public class CassandraAuthSessionAdapter implements AuthenticationSessionModel {
             if (isLightweightUser(user)) {
                 LightweightUserAdapter lua = (LightweightUserAdapter) user;
                 setUserSessionNote(SESSION_NOTE_LIGHTWEIGHT_USER, lua.serialize());
-                lua.setUpdateHandler(lua1 -> {
-                    if (lua == lua1) { // Ensure there is no conflicting user model, only the latest
-                        // lightweight user can be used
-                        setUserSessionNote(SESSION_NOTE_LIGHTWEIGHT_USER, lua1.serialize());
-                    }
-                });
+                AuthenticationSessionUtils.cacheLightweightUser(session, this, lua);
             }
         }
 
+        updated = true;
+    }
+
+    @Override
+    public void resetAuthentication() {
+        authenticationSession.setUserId(null);
+        AuthenticationSessionUtils.clearAuthenticationProgress(session, this);
         updated = true;
     }
 
