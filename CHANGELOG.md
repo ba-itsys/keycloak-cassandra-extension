@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.1](https://github.com/ba-itsys/keycloak-cassandra-extension/compare/v6.3.0...v6.3.1) (2026-12-25)
+
+
+### Dependencies
+
+* **deps:** Bump org.apache.maven.plugins:maven-source-plugin ([8a2c8d5](https://github.com/ba-itsys/keycloak-cassandra-extension/commit/8a2c8d50122a7b8206d0bd75901302ce4a51b912))
+
 ## [6.3.0](https://github.com/ba-itsys/keycloak-cassandra-extension/compare/v6.2.4...v6.3.0) (2026-12-21)
 
 
